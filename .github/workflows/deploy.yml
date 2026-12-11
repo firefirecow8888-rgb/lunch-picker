@@ -1,0 +1,101 @@
+name: 檢查程式碼並部署至 GitHub Pages
+
+on:
+  # 每次推送到 main 或 master 分支時自動觸發
+  push:
+    branches:
+      - main
+      - master
+  # 允許在 GitHub 網頁手動點擊觸發
+  workflow_dispatch:
+
+# 設定 GitHub Pages 部署所需權限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 確保同一時間只有一個部署任務在執行
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # 第一階段：自動檢查 HTML 與 JavaScript 語法
+  validate:
+    name: 程式碼品質與語法檢查
+    runs-on: ubuntu-latest
+    steps:
+      - name: 檢出程式碼 (Checkout)
+        uses: actions/checkout@v4
+
+      - name: 設定 Node.js 環境
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 檢查網頁檔案與内嵌 JS 語法
+        run: |
+          node -e '
+            const fs = require("fs");
+            const vm = require("vm");
+            
+            // 支援 index.html 或 lunch-picker.html
+            const targetFile = fs.existsSync("index.html") ? "index.html" : (fs.existsSync("lunch-picker.html") ? "lunch-picker.html" : null);
+            if (!targetFile) {
+              console.error("❌ 錯誤：找不到 index.html 或 lunch-picker.html！");
+              process.exit(1);
+            }
+            console.log(`🔍 正在檢查檔案：${targetFile}`);
+            const html = fs.readFileSync(targetFile, "utf8");
+
+            // 檢查基本 HTML 結構
+            if (!html.includes("<!DOCTYPE html>") || !html.includes("</html>")) {
+              console.error("❌ 錯誤：HTML 結構不完整！");
+              process.exit(1);
+            }
+
+            // 擷取主要內嵌 <script> 並使用 Node vm.Script 驗證語法是否正確
+            const scriptMatches = [...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)];
+            if (scriptMatches.length === 0) {
+              console.error("❌ 錯誤：找不到內嵌的 JavaScript 區塊！");
+              process.exit(1);
+            }
+
+            scriptMatches.forEach((match, idx) => {
+              try {
+                new vm.Script(match[1]);
+                console.log(`✅ 第 ${idx + 1} 個 <script> 區塊 JS 語法檢查通過`);
+              } catch (err) {
+                console.error(`❌ 第 ${idx + 1} 個 <script> 區塊存在語法錯誤：`, err.message);
+                process.exit(1);
+              }
+            });
+          '
+
+      - name: 準備 GitHub Pages 靜態檔案
+        run: |
+          mkdir -p _site
+          if [ -f "index.html" ]; then
+            cp index.html _site/index.html
+          elif [ -f "lunch-picker.html" ]; then
+            cp lunch-picker.html _site/index.html
+          fi
+
+      - name: 上傳 Pages 建置產物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site'
+
+  # 第二階段：自動發佈成公開網頁
+  deploy:
+    name: 發佈至 GitHub Pages
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署網站
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>公司午餐吃什麼？🍱 每日美食大轉盤</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Noto Sans TC 與 Fredoka 圓體風格 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 載入 Canvas Confetti 彩帶特效庫 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        display: ['"Fredoka"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FFFDF7',
+                        warmOrange: {
+                            50: '#FFF7ED',
+                            100: '#FFEDD5',
+                            200: '#FED7AA',
+                            400: '#FB923C',
+                            500: '#F97316',
+                            600: '#EA580C',
+                        },
+                        chiliRed: '#EF4444',
+                        mustard: '#F59E0B',
+                        avocado: '#10B981',
+                        cocoa: '#431407'
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 2s infinite',
+                        'wiggle': 'wiggle 0.5s ease-in-out infinite',
+                        'pop-in': 'popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                    },
+                    keyframes: {
+                        wiggle: {
+                            '0%, 100%': { transform: 'rotate(-3deg)' },
+                            '50%': { transform: 'rotate(3deg)' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.8) translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FFFDF7;
+            background-image: radial-gradient(#FDBA74 0.8px, transparent 0.8px), radial-gradient(#FDBA74 0.8px, #FFFDF7 0.8px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+            color: #431407;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FFF7ED;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FDBA74;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #FB923C;
+        }
+        /* 轉盤指針陰影 */
+        .pointer-shadow {
+            filter: drop-shadow(0 4px 6px rgba(67, 20, 7, 0.25));
+        }
+        /* 食物卡片微互動 */
+        .food-chip {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .food-chip:hover {
+            transform: translateY(-2px);
+        }
+        /* 隱藏原生 checkbox 並自訂樣式 */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #F97316;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #F97316;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-warmOrange-200 selection:text-cocoa">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-warmOrange-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-warmOrange-400 to-chiliRed flex items-center justify-center text-white text-xl shadow-md transform -rotate-3">
+                    🍱
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-lg sm:text-xl text-cocoa tracking-tight leading-none">
+                        公司午餐吃什麼？
+                    </h1>
+                    <p class="text-xs text-warmOrange-600 font-medium mt-0.5 hidden sm:block">拯救選擇困難症・每日美食決策神器</p>
+                </div>
+            </div>
+
+            <!-- 右側功能按鈕群 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 音效開關 -->
+                <button id="soundToggleBtn" onclick="toggleSound()" class="p-2.5 rounded-xl bg-warmOrange-50 hover:bg-warmOrange-100 text-warmOrange-600 border border-warmOrange-200 transition active:scale-95 flex items-center gap-1.5 text-sm font-bold" title="切換音效">
+                    <span id="soundIcon">🔊</span>
+                    <span class="hidden md:inline" id="soundText">音效開</span>
+                </button>
+
+                <!-- 匯出/匯入分享按鈕 -->
+                <button onclick="openShareModal()" class="px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-white hover:bg-warmOrange-50 text-cocoa border border-warmOrange-200 shadow-sm transition active:scale-95 flex items-center gap-1.5 text-sm font-bold">
+                    <span>📤</span>
+                    <span>分享 / 匯入清單</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            
+            <!-- 左側：互動抽籤轉盤區 (佔 7 欄) -->
+            <section class="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-8 shadow-xl shadow-warmOrange-500/5 border-2 border-warmOrange-100 flex flex-col items-center relative overflow-hidden">
+                <!-- 裝飾背景圓圈 -->
+                <div class="absolute -top-20 -left-20 w-48 h-48 bg-warmOrange-100/50 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="absolute -bottom-20 -right-20 w-56 h-56 bg-amber-100/60 rounded-full blur-2xl pointer-events-none"></div>
+
+                <!-- 頂部狀態與模式切換 -->
+                <div class="w-full flex flex-wrap items-center justify-between gap-3 mb-4 z-10">
+                    <div class="inline-flex bg-warmOrange-50 p-1 rounded-2xl border border-warmOrange-200">
+                        <button id="modeWheelBtn" onclick="switchMode('wheel')" class="px-4 py-1.5 rounded-xl text-sm font-bold bg-warmOrange-500 text-white shadow-sm transition">
+                            🎡 幸運大轉盤
+                        </button>
+                        <button id="modeSlotBtn" onclick="switchMode('slot')" class="px-4 py-1.5 rounded-xl text-sm font-bold text-cocoa/70 hover:text-cocoa transition">
+                            🎰 極速拉霸機
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 px-3 py-1.5 rounded-xl border border-amber-200">
+                        <span>🎯 目前候選：</span>
+                        <span id="activeCandidateCount" class="text-warmOrange-600 text-base">0</span>
+                        <span>家</span>
+                    </div>
+                </div>
+
+                <!-- 貼心防重複開關列 -->
+                <div class="w-full bg-warmOrange-50/80 border border-warmOrange-200/80 rounded-2xl px-4 py-2.5 mb-6 flex items-center justify-between gap-2 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg">🛡️</span>
+                        <div>
+                            <p class="text-xs sm:text-sm font-bold text-cocoa">自動排除最近 3 天吃過的選項</p>
+                            <p class="text-[11px] text-cocoa/60" id="recentExcludedHint">開啟後避免連續幾天吃到重複餐點</p>
+                        </div>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input type="checkbox" id="excludeRecentToggle" class="sr-only peer" onchange="toggleExcludeRecent()">
+                        <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-warmOrange-500"></div>
+                    </label>
+                </div>
+
+                <!-- 模式 A：幸運大轉盤容器 -->
+                <div id="wheelContainer" class="w-full flex flex-col items-center justify-center my-2 z-10">
+                    <div class="relative w-full max-w-[340px] sm:max-w-[400px] aspect-square flex items-center justify-center">
+                        <!-- 轉盤外框光環 -->
+                        <div class="absolute inset-0 rounded-full border-[10px] border-warmOrange-200/80 shadow-inner pointer-events-none"></div>
+                        
+                        <!-- 頂部指針 -->
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 pointer-shadow">
+                            <svg width="44" height="48" viewBox="0 0 44 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M22 46L4 14C4 7.37258 12.0589 2 22 2C31.9411 2 40 7.37258 40 14L22 46Z" fill="#EF4444" stroke="#FFFFFF" stroke-width="3"/>
+                                <circle cx="22" cy="14" r="5" fill="#FFFDF7"/>
+                            </svg>
+                        </div>
+
+                        <!-- Canvas 轉盤本體 -->
+                        <canvas id="wheelCanvas" class="w-full h-full rounded-full cursor-pointer transition-transform"></canvas>
+
+                        <!-- 中央啟動按鈕 -->
+                        <button id="spinBtnCenter" onclick="startDraw()" class="absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-b from-warmOrange-400 to-chiliRed text-white font-black text-base sm:text-lg shadow-lg shadow-chiliRed/40 border-4 border-white flex flex-col items-center justify-center hover:scale-105 active:scale-95 transition z-20 cursor-pointer select-none">
+                            <span>開抽！</span>
+                            <span class="text-[10px] font-medium opacity-90">GO</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 模式 B：極速拉霸機容器 (預設隱藏) -->
+                <div id="slotContainer" class="hidden w-full flex-col items-center justify-center my-4 z-10">
+                    <div class="w-full max-w-md bg-gradient-to-b from-warmOrange-500 to-chiliRed p-4 sm:p-6 rounded-3xl shadow-xl border-4 border-amber-300">
+                        <div class="text-center text-white font-bold text-sm mb-3 tracking-widest uppercase flex items-center justify-center gap-2">
+                            <span>✨</span> <span>LUNCH JACKPOT</span> <span>✨</span>
+                        </div>
+                        <!-- 拉霸顯示窗 -->
+                        <div class="bg-cream rounded-2xl h-36 sm:h-44 border-4 border-cocoa/10 shadow-inner flex flex-col items-center justify-center px-4 relative overflow-hidden">
+                            <div class="absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-black/10 to-transparent pointer-events-none"></div>
+                            <div class="absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-black/10 to-transparent pointer-events-none"></div>
+                            
+                            <span id="slotCategoryBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-warmOrange-100 text-warmOrange-600 mb-2">準備好了嗎？</span>
+                            <div id="slotDisplay" class="text-3xl sm:text-4xl font-black text-cocoa text-center truncate w-full transition-all">
+                                🍽️ 按下開始抽籤
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 底部主行動按鈕 -->
+                <div class="mt-6 w-full max-w-sm z-10">
+                    <button id="mainDrawBtn" onclick="startDraw()" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-warmOrange-500 via-orange-500 to-chiliRed hover:from-warmOrange-600 hover:to-red-600 text-white font-black text-lg sm:text-xl shadow-lg shadow-warmOrange-500/30 transform transition hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🎲</span>
+                        <span id="mainDrawBtnText">幫我決定今天午餐！</span>
+                    </button>
+                </div>
+
+                <!-- 最近抽中歷史紀錄條 -->
+                <div class="w-full mt-7 pt-5 border-t border-warmOrange-100 z-10">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h3 class="text-xs font-bold text-cocoa/70 uppercase tracking-wider flex items-center gap-1.5">
+                            <span>🕒</span> 最近抽中紀錄
+                        </h3>
+                        <button onclick="clearHistory()" class="text-xs text-cocoa/40 hover:text-chiliRed transition font-medium">
+                            清除紀錄
+                        </button>
+                    </div>
+                    <div id="historyList" class="flex flex-wrap gap-2">
+                        <!-- 歷史紀錄動態生成 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- 右側：店家與餐點管理區 (佔 5 欄) -->
+            <section class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-xl shadow-warmOrange-500/5 border-2 border-warmOrange-100 flex flex-col">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-black text-cocoa flex items-center gap-2">
+                            <span>📋</span> 午餐口袋名單
+                        </h2>
+                        <p class="text-xs text-cocoa/60 mt-0.5">取消勾選可「單次排除」今天不想吃的店</p>
+                    </div>
+                    <button onclick="confirmResetDefaults()" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 transition active:scale-95">
+                        ↺ 恢復預設
+                    </button>
+                </div>
+
+                <!-- 新增餐點表單 -->
+                <form onsubmit="addFoodItem(event)" class="bg-warmOrange-50/70 p-3.5 rounded-2xl border border-warmOrange-200 mb-4">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="newFoodName" placeholder="輸入店名或餐點 (例：巷口乾麵)" maxlength="20" required
+                            class="flex-grow px-3.5 py-2.5 rounded-xl bg-white border border-warmOrange-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-warmOrange-400 placeholder:text-gray-400">
+                        <select id="newFoodCategory" class="px-3 py-2.5 rounded-xl bg-white border border-warmOrange-200 text-sm font-bold text-cocoa focus:outline-none focus:ring-2 focus:ring-warmOrange-400">
+                            <option value="中式">🥢 中式</option>
+                            <option value="日式">🍣 日式</option>
+                            <option value="西式">🍝 西式</option>
+                            <option value="韓式/南洋">🌶️ 韓式/南洋</option>
+                            <option value="輕食/速食">🍔 輕食/速食</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="mt-2.5 w-full py-2 px-4 rounded-xl bg-cocoa hover:bg-cocoa/90 text-white text-sm font-bold transition active:scale-[0.99] flex items-center justify-center gap-1.5">
+                        <span>➕</span> 新增到抽籤清單
+                    </button>
+                </form>
+
+                <!-- 分類篩選標籤列 -->
+                <div class="mb-3">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-cocoa/70">篩選分類（只抽選定類別）：</span>
+                        <div class="flex gap-2 text-xs">
+                            <button onclick="toggleAllFiltered(true)" class="text-warmOrange-600 hover:underline font-bold">全選</button>
+                            <span class="text-gray-300">|</span>
+                            <button onclick="toggleAllFiltered(false)" class="text-gray-500 hover:underline font-medium">全不選</button>
+                        </div>
+                    </div>
+                    <div id="categoryFilterBar" class="flex gap-1.5 overflow-x-auto pb-1.5">
+                        <!-- 分類按鈕由 JS 動態渲染 -->
+                    </div>
+                </div>
+
+                <!-- 餐點清單列表 -->
+                <div id="foodListContainer" class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                    <!-- 清單項目由 JS 動態渲染 -->
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-5 text-xs text-cocoa/50 font-medium">
+        祝大家今天午餐吃得飽飽、下午工作不打瞌睡！😋
+    </footer>
+
+    <!-- ==================== 彈出視窗 1：抽籤結果慶祝 Modal ==================== -->
+    <div id="resultModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-cocoa/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl border-4 border-warmOrange-300 relative animate-pop-in">
+            <!-- 頂部皇冠徽章 -->
+            <div class="w-20 h-20 mx-auto -mt-14 mb-3 rounded-full bg-gradient-to-tr from-amber-400 to-warmOrange-500 flex items-center justify-center text-4xl shadow-lg border-4 border-white animate-bounce-slow">
+                👑
+            </div>
+            
+            <p class="text-sm font-bold text-warmOrange-600 tracking-wider uppercase mb-1">🎉 命運的安排就是它了 🎉</p>
+            <h3 class="text-xs text-gray-400 font-medium mb-4">今天中午全體一致通過吃：</h3>
+
+            <!-- 中獎美食大卡片 -->
+            <div class="bg-gradient-to-br from-warmOrange-50 to-amber-50 border-2 border-warmOrange-200 rounded-2xl p-5 mb-6 shadow-inner">
+                <span id="winnerCategory" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-white text-warmOrange-600 border border-warmOrange-200 mb-2 shadow-sm">
+                    分類標籤
+                </span>
+                <div id="winnerName" class="text-3xl sm:text-4xl font-black text-cocoa break-words leading-tight">
+                    美味午餐
+                </div>
+            </div>
+
+            <!-- 操作按鈕 -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="spinAgain()" class="flex-1 py-3.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200 text-cocoa font-bold text-sm sm:text-base transition active:scale-95 flex items-center justify-center gap-1.5">
+                    <span>🔄</span> 再抽一次
+                </button>
+                <button onclick="confirmWinner()" class="flex-[1.4] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-avocado to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-black text-sm sm:text-base shadow-lg shadow-emerald-500/30 transition active:scale-95 flex items-center justify-center gap-1.5">
+                    <span>🙌</span> 就決定吃這個！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈出視窗 2：匯出 / 匯入分享清單 Modal ==================== -->
+    <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-cocoa/60 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-warmOrange-200 animate-pop-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-black text-cocoa flex items-center gap-2">
+                    <span>📤</span> 分享 / 匯入公司美食清單
+                </h3>
+                <button onclick="closeShareModal()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 font-bold">✕</button>
+            </div>
+
+            <p class="text-xs text-cocoa/70 mb-3 leading-relaxed">
+                複製下方的代碼傳給同事（Slack / Teams / Line），或貼上同事分享的清單代碼來同步大家的午餐口袋名單！支援 JSON 格式或「每行一個店名」純文字。
+            </p>
+
+            <textarea id="shareTextarea" rows="6" class="w-full p-3.5 rounded-2xl bg-warmOrange-50/50 border border-warmOrange-200 text-xs font-mono text-cocoa focus:outline-none focus:ring-2 focus:ring-warmOrange-400" placeholder="貼上清單代碼或每行輸入一間店名..."></textarea>
+
+            <div id="shareFeedback" class="text-xs font-bold mt-2 h-4 text-avocado"></div>
+
+            <div class="grid grid-cols-2 gap-3 mt-4">
+                <button onclick="copyShareData()" class="py-3 px-4 rounded-xl bg-warmOrange-100 hover:bg-warmOrange-200 text-warmOrange-700 font-bold text-sm transition active:scale-95 flex items-center justify-center gap-1.5">
+                    <span>📋</span> 複製目前清單
+                </button>
+                <button onclick="importShareData()" class="py-3 px-4 rounded-xl bg-cocoa hover:bg-cocoa/90 text-white font-bold text-sm transition active:scale-95 flex items-center justify-center gap-1.5">
+                    <span>📥</span> 匯入並覆蓋清單
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 彈出視窗 3：自訂確認 / 提示訊息盒 (取代 alert/confirm) ==================== -->
+    <div id="customDialog" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-cocoa/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-2 border-warmOrange-200 animate-pop-in">
+            <div id="dialogIcon" class="text-4xl mb-2">🤔</div>
+            <h4 id="dialogTitle" class="text-lg font-black text-cocoa mb-1">提示訊息</h4>
+            <p id="dialogMessage" class="text-sm text-cocoa/70 mb-5">內容說明</p>
+            <div id="dialogButtons" class="flex gap-3 justify-center">
+                <!-- 按鈕動態生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JavaScript 核心邏輯 ==================== -->
+    <script>
+        // --- 1. 預設資料與狀態管理 ---
+        const DEFAULT_FOODS = [
+            { id: 'f1', name: '台式排骨/雞腿便當', category: '中式', active: true },
+            { id: 'f2', name: '紅燒牛肉麵', category: '中式', active: true },
+            { id: 'f3', name: '濃厚豚骨拉麵', category: '日式', active: true },
+            { id: 'f4', name: '舒肥健康餐盒', category: '輕食/速食', active: true },
+            { id: 'f5', name: '青醬/白醬義大利麵', category: '西式', active: true },
+            { id: 'f6', name: '韓式豆腐鍋/石鍋拌飯', category: '韓式/南洋', active: true },
+            { id: 'f7', name: '泰式打拋豬/海南雞飯', category: '韓式/南洋', active: true },
+            { id: 'f8', name: '招牌鍋貼與酸辣湯', category: '中式', active: true },
+            { id: 'f9', name: '古早味滷肉飯+燙青菜', category: '中式', active: true },
+            { id: 'f10', name: '麥當勞/肯德基速食', category: '輕食/速食', active: true },
+            { id: 'f11', name: '日式炸豬排咖哩飯', category: '日式', active: true },
+            { id: 'f12', name: '個人精緻小火鍋', category: '中式', active: true }
+        ];
+
+        const CATEGORIES = ['全部', '中式', '日式', '西式', '韓式/南洋', '輕食/速食'];
+
+        // 轉盤配色盤 (高食慾感暖色與對比色)
+        const WHEEL_COLORS = [
+            '#FF6B6B', '#FF9F43', '#FECA57', '#1DD1A1', 
+            '#54A0FF', '#FF793F', '#FFB142', '#33D9B2',
+            '#706FD3', '#FF5252', '#F7B731', '#20BF6B'
+        ];
+
+        // 應用程式狀態
+        let state = {
+            foods: [],
+            history: [], // { name, category, timestamp }
+            selectedCategory: '全部',
+            excludeRecent: false,
+            soundEnabled: true,
+            mode: 'wheel', // 'wheel' | 'slot'
+            isSpinning: false,
+            currentRotation: 0, // 弧度
+            currentWinner: null
+        };
+
+        const STORAGE_KEY_FOODS = 'company_lunch_foods_v1';
+        const STORAGE_KEY_HISTORY = 'company_lunch_history_v1';
+        const STORAGE_KEY_SETTINGS = 'company_lunch_settings_v1';
+
+        // --- 2. Web Audio API 音效合成器 (無需外部音檔) ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) {
+                        this.ctx = new AudioContext();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            // 轉盤指針撥動「答」聲
+            playTick(pitch = 600) {
+                if (!state.soundEnabled) return;
+                try {
+                    this.init();
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.04);
+                    
+                    gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.04);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.045);
+                } catch (e) {}
+            }
+            // 中獎歡呼和弦音效
+            playWin() {
+                if (!state.soundEnabled) return;
+                try {
+                    this.init();
+                    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                    notes.forEach((freq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = 'sine';
+                        const startTime = this.ctx.currentTime + idx * 0.09;
+                        osc.frequency.setValueAtTime(freq, startTime);
+                        
+                        gain.gain.setValueAtTime(0.01, startTime);
+                        gain.gain.linearRampToValueAtTime(0.22, startTime + 0.03);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
+                        
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.46);
+                    });
+                } catch (e) {}
+            }
+        }
+        const sfx = new SoundFX();
+
+        // --- 3. 初始化與儲存邏輯 ---
+        function loadState() {
+            try {
+                const savedFoods = localStorage.getItem(STORAGE_KEY_FOODS);
+                state.foods = savedFoods ? JSON.parse(savedFoods) : JSON.parse(JSON.stringify(DEFAULT_FOODS));
+
+                const savedHistory = localStorage.getItem(STORAGE_KEY_HISTORY);
+                state.history = savedHistory ? JSON.parse(savedHistory) : [];
+
+                const savedSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
+                if (savedSettings) {
+                    const parsed = JSON.parse(savedSettings);
+                    state.excludeRecent = !!parsed.excludeRecent;
+                    state.soundEnabled = parsed.soundEnabled !== undefined ? parsed.soundEnabled : true;
+                }
+            } catch (e) {
+                state.foods = JSON.parse(JSON.stringify(DEFAULT_FOODS));
+                state.history = [];
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_FOODS, JSON.stringify(state.foods));
+                localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(state.history));
+                localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify({
+                    excludeRecent: state.excludeRecent,
+                    soundEnabled: state.soundEnabled
+                }));
+            } catch (e) {
+                console.warn('無法儲存至 localStorage', e);
+            }
+        }
+
+        // 取得最近 3 天吃過的店名集合
+        function getRecent3DaysNames() {
+            const threeDaysMs = 3 * 24 * 60 * 60 * 1000;
+            const now = Date.now();
+            const recentNames = new Set();
+            state.history.forEach(item => {
+                if (now - item.timestamp <= threeDaysMs) {
+                    recentNames.add(item.name);
+                }
+            });
+            return recentNames;
+        }
+
+        // 取得目前符合條件的「可抽籤候選清單」
+        function getEligibleFoods() {
+            const recentNames = state.excludeRecent ? getRecent3DaysNames() : new Set();
+            return state.foods.filter(food => {
+                const matchCategory = state.selectedCategory === '全部' || food.category === state.selectedCategory;
+                const isNotRecent = !recentNames.has(food.name);
+                return food.active && matchCategory && isNotRecent;
+            });
+        }
+
+        // --- 4. UI 渲染函式 ---
+        function renderAll() {
+            renderCategoryFilters();
+            renderFoodList();
+            renderHistory();
+            updateControlStates();
+            drawWheel();
+        }
+
+        function updateControlStates() {
+            // 更新音效按鈕
+            document.getElementById('soundIcon').textContent = state.soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundText').textContent = state.soundEnabled ? '音效開' : '靜音';
+
+            // 更新排除最近 3 天開關
+            document.getElementById('excludeRecentToggle').checked = state.excludeRecent;
+            const recentCount = getRecent3DaysNames().size;
+            const hintEl = document.getElementById('recentExcludedHint');
+            if (state.excludeRecent && recentCount > 0) {
+                hintEl.textContent = `已自動過濾最近 3 天吃過的 ${recentCount} 項美食`;
+                hintEl.classList.add('text-warmOrange-600', 'font-bold');
+            } else {
+                hintEl.textContent = '開啟後避免連續幾天吃到重複餐點';
+                hintEl.classList.remove('text-warmOrange-600', 'font-bold');
+            }
+
+            // 更新候選數量
+            const eligible = getEligibleFoods();
+            document.getElementById('activeCandidateCount').textContent = eligible.length;
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById('categoryFilterBar');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isSelected = state.selectedCategory === cat;
+                const count = cat === '全部' 
+                    ? state.foods.length 
+                    : state.foods.filter(f => f.category === cat).length;
+                
+                return `
+                    <button onclick="selectCategory('${cat}')" 
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1 shrink-0
+                        ${isSelected 
+                            ? 'bg-warmOrange-500 text-white shadow-sm' 
+                            : 'bg-warmOrange-50 text-cocoa/70 hover:bg-warmOrange-100'}">
+                        <span>${cat}</span>
+                        <span class="text-[10px] opacity-80">(${count})</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function getCategoryBadgeStyle(category) {
+            const styles = {
+                '中式': 'bg-red-100 text-red-700',
+                '日式': 'bg-orange-100 text-orange-700',
+                '西式': 'bg-amber-100 text-amber-800',
+                '韓式/南洋': 'bg-emerald-100 text-emerald-700',
+                '輕食/速食': 'bg-sky-100 text-sky-700'
+            };
+            return styles[category] || 'bg-gray-100 text-gray-700';
+        }
+
+        function renderFoodList() {
+            const container = document.getElementById('foodListContainer');
+            const recentNames = state.excludeRecent ? getRecent3DaysNames() : new Set();
+
+            const filteredFoods = state.foods.filter(f => 
+                state.selectedCategory === '全部' || f.category === state.selectedCategory
+            );
+
+            if (filteredFoods.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 px-4 bg-warmOrange-50/40 rounded-2xl border border-dashed border-warmOrange-200">
+                        <p class="text-2xl mb-1">🍽️</p>
+                        <p class="text-sm font-bold text-cocoa/70">這個分類目前沒有餐點喔</p>
+                        <p class="text-xs text-cocoa/50 mt-1">在上方輸入框新增一家愛店吧！</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filteredFoods.map(food => {
+                const isExcludedByRecent = recentNames.has(food.name);
+                const isEffectivelyActive = food.active && !isExcludedByRecent;
+
+                return `
+                    <div class="food-chip flex items-center justify-between p-3 rounded-2xl border transition
+                        ${isEffectivelyActive 
+                            ? 'bg-white border-warmOrange-200 shadow-xs' 
+                            : 'bg-gray-50/80 border-gray-200 opacity-60'}">
+                        <label class="flex items-center gap-3 cursor-pointer flex-grow min-w-0 select-none">
+                            <input type="checkbox" ${food.active ? 'checked' : ''} onchange="toggleFoodActive('${food.id}')"
+                                class="w-5 h-5 rounded-lg accent-warmOrange-500 cursor-pointer shrink-0">
+                            <div class="truncate">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-sm text-cocoa truncate ${!food.active ? 'line-through text-gray-400' : ''}">
+                                        ${escapeHTML(food.name)}
+                                    </span>
+                                    ${isExcludedByRecent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 shrink-0">近期吃過</span>' : ''}
+                                </div>
+                            </div>
+                        </label>
+                        
+                        <div class="flex items-center gap-2 shrink-0 ml-2">
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${getCategoryBadgeStyle(food.category)}">
+                                ${food.category}
+                            </span>
+                            <button onclick="deleteFoodItem('${food.id}')" title="刪除此選項"
+                                class="w-7 h-7 rounded-lg hover:bg-red-50 text-gray-400 hover:text-chiliRed flex items-center justify-center transition">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyList');
+            if (state.history.length === 0) {
+                container.innerHTML = `<span class="text-xs text-cocoa/40 italic">尚無抽籤紀錄，快來抽出第一餐吧！</span>`;
+                return;
+            }
+
+            // 顯示最近 6 筆
+            const recent = state.history.slice(0, 6);
+            container.innerHTML = recent.map(item => {
+                const date = new Date(item.timestamp);
+                const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+                return `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-warmOrange-50 border border-warmOrange-200/80 text-xs font-bold text-cocoa">
+                        <span class="text-[10px] text-warmOrange-600">${dateStr}</span>
+                        <span>${escapeHTML(item.name)}</span>
+                    </span>
+                `;
+            }).join('');
+        }
+
+        // --- 5. Canvas 幸運大轉盤繪製 ---
+        function drawWheel() {
+            const canvas = document.getElementById('wheelCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // 處理高解析度螢幕 (Retina)
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            const size = rect.width || 360;
+            canvas.width = size * dpr;
+            canvas.height = size * dpr;
+            ctx.scale(dpr, dpr);
+
+            const centerX = size / 2;
+            const centerY = size / 2;
+            const radius = size / 2 - 8;
+
+            ctx.clearRect(0, 0, size, size);
+
+            const candidates = getEligibleFoods();
+
+            // 若無候選項目時的空狀態轉盤
+            if (candidates.length === 0) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#FFEDD5';
+                ctx.fill();
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#FDBA74';
+                ctx.stroke();
+
+                ctx.fillStyle = '#9A3412';
+                ctx.font = 'bold 16px "Noto Sans TC"';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('沒有符合的選項 😢', centerX, centerY - 52);
+                ctx.font = '13px "Noto Sans TC"';
+                ctx.fillText('請在右側勾選餐點或切換分類', centerX, centerY + 55);
+                return;
+            }
+
+            const sliceAngle = (Math.PI * 2) / candidates.length;
+
+            candidates.forEach((food, index) => {
+                // 讓第一個扇形從頂部 (-PI/2) 開始對齊
+                const startAngle = state.currentRotation + index * sliceAngle - Math.PI / 2;
+                const endAngle = startAngle + sliceAngle;
+
+                // 繪製扇形
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                // 避免相鄰顏色相同
+                let colorIdx = index % WHEEL_COLORS.length;
+                if (index === candidates.length - 1 && colorIdx === 0 && candidates.length > 1) {
+                    colorIdx = 1;
+                }
+                ctx.fillStyle = WHEEL_COLORS[colorIdx];
+                ctx.fill();
+
+                // 扇形白色分隔線
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#FFFFFF';
+                ctx.stroke();
+
+                // 繪製直書文字（由外緣朝向圓心垂直排列，每個字正立顯示）
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                const midAngle = startAngle + sliceAngle / 2;
+                ctx.rotate(midAngle);
+
+                // 移動至靠近圓周外緣的起始位置，並旋轉 90 度使局部 Y 軸正方向指向圓心
+                const outerPadding = 24;
+                const innerSafeRadius = size * 0.14 + 14; // 避開中央「開抽！」按鈕的安全半徑
+                const availableHeight = Math.max(40, radius - outerPadding - innerSafeRadius);
+
+                ctx.translate(radius - outerPadding, 0);
+                ctx.rotate(Math.PI / 2);
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#FFFFFF';
+
+                // 使用 Array.from 正確拆解中英文字元與 Emoji 代理對
+                let chars = Array.from(food.name);
+
+                // 依據可用高度與字數動態計算字體大小與行距
+                const maxFontSize = candidates.length > 14 ? 13 : (candidates.length > 10 ? 15 : 17);
+                const minFontSize = 11;
+                const lineHeightRatio = 1.12;
+
+                let fontSize = Math.min(maxFontSize, Math.floor(availableHeight / (Math.max(chars.length, 1) * lineHeightRatio)));
+
+                // 若字數過多導致小於最小可讀字體，則限制字體大小並以「…」截斷
+                if (fontSize < minFontSize) {
+                    fontSize = minFontSize;
+                    const maxChars = Math.max(2, Math.floor(availableHeight / (fontSize * lineHeightRatio)));
+                    if (chars.length > maxChars) {
+                        chars = chars.slice(0, maxChars - 1).concat(['…']);
+                    }
+                }
+
+                const stepY = fontSize * lineHeightRatio;
+                ctx.font = `900 ${fontSize}px "Noto Sans TC", sans-serif`;
+
+                // 文字外描邊與微陰影，提升直書文字在亮色背景上的對比與清晰度
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(67, 20, 7, 0.35)';
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.25)';
+                ctx.shadowBlur = 3;
+                ctx.shadowOffsetX = 1;
+                ctx.shadowOffsetY = 1;
+
+                // 從外緣往圓心方向逐字垂直向下繪製（每個字元保持正立直書）
+                chars.forEach((char, charIdx) => {
+                    const yPos = charIdx * stepY;
+                    ctx.strokeText(char, 0, yPos);
+                    ctx.fillText(char, 0, yPos);
+                });
+
+                ctx.restore();
+            });
+        }
+
+        // --- 6. 抽籤動畫引擎 (轉盤 & 拉霸機) ---
+        function startDraw() {
+            if (state.isSpinning) return;
+
+            const candidates = getEligibleFoods();
+            if (candidates.length === 0) {
+                showDialog('沒有可抽籤的選項！', '請在右側清單至少勾選一個餐點，或關閉「排除最近 3 天」試試看。', '🍽️');
+                return;
+            }
+
+            if (candidates.length === 1) {
+                // 只有 1 個選項時直接歡樂揭曉
+                state.currentWinner = candidates[0];
+                triggerCelebration();
+                return;
+            }
+
+            state.isSpinning = true;
+            setControlsDisabled(true);
+
+            // 隨機決定贏家索引
+            const winnerIndex = Math.floor(Math.random() * candidates.length);
+            state.currentWinner = candidates[winnerIndex];
+
+            if (state.mode === 'wheel') {
+                animateWheelSpin(candidates, winnerIndex);
+            } else {
+                animateSlotSpin(candidates, winnerIndex);
+            }
+        }
+
+        // 轉盤緩動旋轉動畫
+        function animateWheelSpin(candidates, winnerIndex) {
+            const sliceAngle = (Math.PI * 2) / candidates.length;
+            
+            // 計算目標角度：指針在正上方 (-PI/2)，轉盤需旋轉使 winnerIndex 扇形的中央對準正上方
+            // 扇形中心角度為: currentRotation + winnerIndex * sliceAngle + sliceAngle/2 - PI/2 = -PI/2 (mod 2PI)
+            // 因此目標 currentRotation (mod 2PI) = -(winnerIndex + 0.5) * sliceAngle
+            const extraSpins = 6 + Math.floor(Math.random() * 4); // 轉 6~9 圈
+            const randomOffsetWithinSlice = (Math.random() - 0.5) * (sliceAngle * 0.65); // 扇形內隨機落點增加真實感
+            
+            const targetNormalized = (Math.PI * 2 - ((winnerIndex + 0.5) * sliceAngle + randomOffsetWithinSlice)) % (Math.PI * 2);
+            const currentNormalized = ((state.currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+            
+            let deltaAngle = targetNormalized - currentNormalized;
+            if (deltaAngle < 0) deltaAngle += Math.PI * 2;
+            
+            const totalRotation = state.currentRotation + extraSpins * Math.PI * 2 + deltaAngle;
+            const startRotation = state.currentRotation;
+            const duration = 4200; // 4.2 秒
+            const startTime = performance.now();
+
+            let lastSlicePassed = -1;
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Ease-out quintic 曲線：起步快、尾段優雅減速
+                const easeOut = 1 - Math.pow(1 - progress, 4.2);
+                state.currentRotation = startRotation + (totalRotation - startRotation) * easeOut;
+
+                // 偵測指針跨越扇形邊界，觸發音效
+                const currentSlice = Math.floor((((state.currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / sliceAngle);
+                if (currentSlice !== lastSlicePassed) {
+                    sfx.playTick(500 + (1 - progress) * 250);
+                    lastSlicePassed = currentSlice;
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    state.isSpinning = false;
+                    setControlsDisabled(false);
+                    setTimeout(triggerCelebration, 250);
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        // 拉霸機滾動動畫
+        function animateSlotSpin(candidates, winnerIndex) {
+            const displayEl = document.getElementById('slotDisplay');
+            const badgeEl = document.getElementById('slotCategoryBadge');
+            
+            let steps = 0;
+            const totalSteps = 32;
+            let delay = 45;
+
+            function nextSlot() {
+                steps++;
+                const isLast = steps >= totalSteps;
+                const item = isLast 
+                    ? candidates[winnerIndex] 
+                    : candidates[Math.floor(Math.random() * candidates.length)];
+
+                displayEl.textContent = item.name;
+                badgeEl.textContent = item.category;
+                
+                // 微彈跳效果
+                displayEl.style.transform = 'scale(1.06)';
+                setTimeout(() => displayEl.style.transform = 'scale(1)', 40);
+
+                sfx.playTick(450 + (steps / totalSteps) * 300);
+
+                if (!isLast) {
+                    // 逐漸變慢
+                    if (steps > totalSteps * 0.6) delay += 18;
+                    if (steps > totalSteps * 0.85) delay += 35;
+                    setTimeout(nextSlot, delay);
+                } else {
+                    state.isSpinning = false;
+                    setControlsDisabled(false);
+                    setTimeout(triggerCelebration, 300);
+                }
+            }
+
+            nextSlot();
+        }
+
+        function setControlsDisabled(disabled) {
+            const mainBtn = document.getElementById('mainDrawBtn');
+            const centerBtn = document.getElementById('spinBtnCenter');
+            mainBtn.disabled = disabled;
+            centerBtn.disabled = disabled;
+            if (disabled) {
+                mainBtn.classList.add('opacity-60', 'cursor-not-allowed');
+                document.getElementById('mainDrawBtnText').textContent = '命運轉動中...';
+            } else {
+                mainBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                document.getElementById('mainDrawBtnText').textContent = '幫我決定今天午餐！';
+            }
+        }
+
+        // --- 7. 中獎慶祝與結果確認 ---
+        function triggerCelebration() {
+            if (!state.currentWinner) return;
+
+            sfx.playWin();
+
+            // 顯示結果彈窗
+            document.getElementById('winnerCategory').textContent = state.currentWinner.category;
+            document.getElementById('winnerName').textContent = state.currentWinner.name;
+            
+            const modal = document.getElementById('resultModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            // 噴發彩帶特效 (Canvas Confetti)
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 90,
+                    spread: 75,
+                    origin: { y: 0.6 },
+                    colors: ['#F97316', '#EF4444', '#FACC15', '#10B981']
+                });
+            }
+        }
+
+        function closeResultModal() {
+            const modal = document.getElementById('resultModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function spinAgain() {
+            closeResultModal();
+            setTimeout(() => startDraw(), 150);
+        }
+
+        function confirmWinner() {
+            if (state.currentWinner) {
+                // 寫入歷史紀錄
+                state.history.unshift({
+                    name: state.currentWinner.name,
+                    category: state.currentWinner.category,
+                    timestamp: Date.now()
+                });
+                // 最多保留 20 筆歷史紀錄
+                if (state.history.length > 20) {
+                    state.history = state.history.slice(0, 20);
+                }
+                saveState();
+                renderAll();
+            }
+            closeResultModal();
+        }
+
+        // --- 8. 互動操作處理 ---
+        function switchMode(mode) {
+            if (state.isSpinning) return;
+            state.mode = mode;
+            const wheelBtn = document.getElementById('modeWheelBtn');
+            const slotBtn = document.getElementById('modeSlotBtn');
+            const wheelContainer = document.getElementById('wheelContainer');
+            const slotContainer = document.getElementById('slotContainer');
+
+            if (mode === 'wheel') {
+                wheelBtn.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-warmOrange-500 text-white shadow-sm transition';
+                slotBtn.className = 'px-4 py-1.5 rounded-xl text-sm font-bold text-cocoa/70 hover:text-cocoa transition';
+                wheelContainer.classList.remove('hidden');
+                slotContainer.classList.add('hidden');
+                slotContainer.classList.remove('flex');
+                drawWheel();
+            } else {
+                slotBtn.className = 'px-4 py-1.5 rounded-xl text-sm font-bold bg-warmOrange-500 text-white shadow-sm transition';
+                wheelBtn.className = 'px-4 py-1.5 rounded-xl text-sm font-bold text-cocoa/70 hover:text-cocoa transition';
+                wheelContainer.classList.add('hidden');
+                slotContainer.classList.remove('hidden');
+                slotContainer.classList.add('flex');
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            if (state.soundEnabled) sfx.playTick(700);
+            saveState();
+            updateControlStates();
+        }
+
+        function toggleExcludeRecent() {
+            state.excludeRecent = document.getElementById('excludeRecentToggle').checked;
+            saveState();
+            renderAll();
+        }
+
+        function selectCategory(cat) {
+            if (state.isSpinning) return;
+            state.selectedCategory = cat;
+            renderAll();
+        }
+
+        function addFoodItem(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('newFoodName');
+            const catInput = document.getElementById('newFoodCategory');
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            // 檢查是否重複
+            const exists = state.foods.some(f => f.name === name);
+            if (exists) {
+                showDialog('清單裡已經有這家囉！', `「${name}」已經在你的口袋名單中了，可以直接勾選使用。`, '😉');
+                return;
+            }
+
+            state.foods.unshift({
+                id: 'f_' + Date.now(),
+                name: name,
+                category: catInput.value,
+                active: true
+            });
+
+            nameInput.value = '';
+            // 若目前篩選的分類不是「全部」且與新增的不同，自動切換到「全部」讓使用者看到新增項目
+            if (state.selectedCategory !== '全部' && state.selectedCategory !== catInput.value) {
+                state.selectedCategory = '全部';
+            }
+
+            saveState();
+            renderAll();
+            sfx.playTick(750);
+        }
+
+        function toggleFoodActive(id) {
+            const food = state.foods.find(f => f.id === id);
+            if (food) {
+                food.active = !food.active;
+                saveState();
+                renderAll();
+            }
+        }
+
+        function toggleAllFiltered(activeState) {
+            state.foods.forEach(food => {
+                if (state.selectedCategory === '全部' || food.category === state.selectedCategory) {
+                    food.active = activeState;
+                }
+            });
+            saveState();
+            renderAll();
+        }
+
+        function deleteFoodItem(id) {
+            state.foods = state.foods.filter(f => f.id !== id);
+            saveState();
+            renderAll();
+        }
+
+        function confirmResetDefaults() {
+            showConfirm(
+                '確定要恢復預設清單嗎？',
+                '這將會把口袋名單重設為內建的 12 種台灣常見午餐（自訂新增的店家會被清除）。',
+                '↺',
+                () => {
+                    state.foods = JSON.parse(JSON.stringify(DEFAULT_FOODS));
+                    state.selectedCategory = '全部';
+                    saveState();
+                    renderAll();
+                }
+            );
+        }
+
+        function clearHistory() {
+            if (state.history.length === 0) return;
+            state.history = [];
+            saveState();
+            renderAll();
+        }
+
+        // --- 9. 分享 / 匯出 / 匯入清單功能 ---
+        function openShareModal() {
+            const exportData = state.foods.map(f => ({ name: f.name, category: f.category }));
+            document.getElementById('shareTextarea').value = JSON.stringify(exportData, null, 2);
+            document.getElementById('shareFeedback').textContent = '';
+            const modal = document.getElementById('shareModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeShareModal() {
+            const modal = document.getElementById('shareModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyShareData() {
+            const textarea = document.getElementById('shareTextarea');
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                const fb = document.getElementById('shareFeedback');
+                fb.textContent = '✅ 已成功複製到剪貼簿！快貼到公司群組分享吧！';
+                fb.className = 'text-xs font-bold mt-2 h-4 text-avocado';
+            } catch (e) {
+                const fb = document.getElementById('shareFeedback');
+                fb.textContent = '⚠️ 複製失敗，請手動全選文字複製。';
+                fb.className = 'text-xs font-bold mt-2 h-4 text-chiliRed';
+            }
+        }
+
+        function importShareData() {
+            const raw = document.getElementById('shareTextarea').value.trim();
+            const fb = document.getElementById('shareFeedback');
+            if (!raw) {
+                fb.textContent = '⚠️ 請先貼上清單內容再匯入喔！';
+                fb.className = 'text-xs font-bold mt-2 h-4 text-chiliRed';
+                return;
+            }
+
+            let newFoods = [];
+            try {
+                // 嘗試解析 JSON 格式
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) {
+                    newFoods = parsed
+                        .filter(item => item && (typeof item === 'string' || item.name))
+                        .map((item, idx) => {
+                            if (typeof item === 'string') {
+                                return { id: 'imp_' + Date.now() + idx, name: item.trim(), category: '中式', active: true };
+                            }
+                            const validCat = CATEGORIES.includes(item.category) && item.category !== '全部' ? item.category : '中式';
+                            return { id: 'imp_' + Date.now() + idx, name: String(item.name).trim(), category: validCat, active: true };
+                        });
+                }
+            } catch (e) {
+                // 若非 JSON，則當作「每行一筆純文字」解析
+                const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+                newFoods = lines.map((line, idx) => ({
+                    id: 'imp_' + Date.now() + idx,
+                    name: line.substring(0, 20),
+                    category: '中式',
+                    active: true
+                }));
+            }
+
+            if (newFoods.length === 0) {
+                fb.textContent = '❌ 無法辨識清單格式，請確認內容是否正確。';
+                fb.className = 'text-xs font-bold mt-2 h-4 text-chiliRed';
+                return;
+            }
+
+            state.foods = newFoods;
+            state.selectedCategory = '全部';
+            saveState();
+            renderAll();
+            closeShareModal();
+            showDialog('匯入成功！', `已成功載入 ${newFoods.length} 筆公司午餐清單！`, '🎉');
+        }
+
+        // --- 10. 自訂友善對話框 (取代原生 alert / confirm) ---
+        function showDialog(title, message, icon = '💡') {
+            document.getElementById('dialogIcon').textContent = icon;
+            document.getElementById('dialogTitle').textContent = title;
+            document.getElementById('dialogMessage').textContent = message;
+            document.getElementById('dialogButtons').innerHTML = `
+                <button onclick="closeCustomDialog()" class="w-full py-2.5 px-5 rounded-xl bg-warmOrange-500 hover:bg-warmOrange-600 text-white font-bold text-sm transition">
+                    我知道了
+                </button>
+            `;
+            const dialog = document.getElementById('customDialog');
+            dialog.classList.remove('hidden');
+            dialog.classList.add('flex');
+        }
+
+        function showConfirm(title, message, icon, onConfirm) {
+            document.getElementById('dialogIcon').textContent = icon;
+            document.getElementById('dialogTitle').textContent = title;
+            document.getElementById('dialogMessage').textContent = message;
+            
+            const btnContainer = document.getElementById('dialogButtons');
+            btnContainer.innerHTML = '';
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-cocoa font-bold text-sm transition';
+            cancelBtn.textContent = '取消';
+            cancelBtn.onclick = closeCustomDialog;
+
+            const okBtn = document.createElement('button');
+            okBtn.className = 'flex-1 py-2.5 px-4 rounded-xl bg-chiliRed hover:bg-red-600 text-white font-bold text-sm transition';
+            okBtn.textContent = '確定';
+            okBtn.onclick = () => {
+                closeCustomDialog();
+                onConfirm();
+            };
+
+            btnContainer.appendChild(cancelBtn);
+            btnContainer.appendChild(okBtn);
+
+            const dialog = document.getElementById('customDialog');
+            dialog.classList.remove('hidden');
+            dialog.classList.add('flex');
+        }
+
+        function closeCustomDialog() {
+            const dialog = document.getElementById('customDialog');
+            dialog.classList.add('hidden');
+            dialog.classList.remove('flex');
+        }
+
+        // 防 XSS 跳脫字元
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag]));
+        }
+
+        // --- 11. 啟動初始化與視窗縮放監聽 ---
+        window.addEventListener('resize', () => {
+            if (state.mode === 'wheel') drawWheel();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+        });
+    </script>
+</body>
+</html>
